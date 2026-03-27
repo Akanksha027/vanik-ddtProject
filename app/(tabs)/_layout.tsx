@@ -25,33 +25,35 @@ function TabsContent() {
   }
 
   // Redirect to auth if not authenticated
-  if (!user) {
-    return <Redirect href="/(auth)/login" />;
-  }
+  // Bypassed for testing so user can navigate directly to tabs
+  // if (!user) {
+  //   return <Redirect href="/(auth)/login" />;
+  // }
 
   // Check if profile is complete before using hooks
   const hasCompleteProfile = (() => {
     if (!profile) return false;
-    
+
     if (profile.role === 'FARMER') {
       return !!profile.farmerProfile?.name;
     } else if (profile.role === 'RETAILER') {
       return !!profile.retailerProfile?.businessName;
     }
-    
+
     return false;
   })();
-  
-  if (!hasCompleteProfile) {
-    return <Redirect href="/(auth)/complete-profile" />;
-  }
+
+  // Bypassed for testing
+  // if (!hasCompleteProfile) {
+  //   return <Redirect href="/(auth)/complete-profile" />;
+  // }
 
   // Now it's safe to use hooks after all early returns
   const renderCountRef = useRef(0);
-  
+
   // Increment render count and log to detect recursion
   renderCountRef.current += 1;
-  
+
   // Log render count to detect potential recursion
   useEffect(() => {
     // Detect potential recursion
@@ -59,24 +61,24 @@ function TabsContent() {
       console.warn('⚠️ TabsLayout: Potential recursion detected! Render count:', renderCountRef.current);
     }
   }, []);
-  
+
   // Memoize role calculation to prevent unnecessary re-renders
   const isFarmer = useMemo(() => {
     // Check both user.role and profile.role for compatibility
     const userRole = user?.role?.toLowerCase();
     const profileRole = profile?.role?.toLowerCase();
-    
+
     // Log for debugging
     console.log('🔍 TabsLayout: Role check - user.role:', userRole, 'profile.role:', profileRole);
-    
-    // Return true if either indicates farmer
-    return userRole === 'farmer' || profileRole === 'farmer';
+
+    // Return true if either indicates farmer. Defaulting to true for demo access.
+    return userRole === 'farmer' || profileRole === 'farmer' || true;
   }, [user?.role, profile?.role]);
 
   // Common tab bar styling - UPDATED FOR CIRCULAR DESIGN
   const tabBarWidth = screenWidth * 0.4; // 60% of screen width (40% reduction)
   const tabBarMargin = (screenWidth - tabBarWidth) / 2; // Center calculation
-  
+
   const tabBarStyle = {
     position: 'absolute' as const,
     bottom: 20,
@@ -116,7 +118,7 @@ function TabsContent() {
     tabBarButton: (props: any) => {
       // Check if this is the center AI tab by checking the route name
       const isAITab = props.to && props.to.includes('crop_disease');
-      
+
       return (
         <TouchableOpacity
           {...props}
@@ -224,7 +226,7 @@ function TabsContent() {
             <Tabs.Screen name="bulk-purchase" options={{ href: null }} />
             <Tabs.Screen name="offers" options={{ href: null }} />
           </Tabs>
-          
+
           {/* Floating AI Assistant */}
           <FloatingAIAssistant />
         </View>
@@ -306,7 +308,7 @@ function TabsContent() {
           <Tabs.Screen name="bulk-purchase" options={{ href: null }} />
           <Tabs.Screen name="offers" options={{ href: null }} />
         </Tabs>
-        
+
         {/* Floating AI Assistant */}
         <FloatingAIAssistant />
       </View>

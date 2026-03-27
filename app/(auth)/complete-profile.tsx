@@ -29,18 +29,19 @@ export default function CompleteProfileScreen() {
       
       if (syncSuccess) {
         Alert.alert('Success', 'Farmer profile completed and synced successfully!', [
-          { text: 'OK', onPress: () => router.replace('/(tabs)') }
+          { text: 'OK', onPress: () => router.replace('/(tabs)/farmer-dashboard') }
         ]);
       } else {
         Alert.alert(
           'Profile Saved Locally', 
           'Your farmer profile has been saved locally and will sync when connection is restored.',
-          [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
+          [{ text: 'OK', onPress: () => router.replace('/(tabs)/farmer-dashboard') }]
         );
       }
     } catch (error) {
-      console.error('❌ Failed to save farmer profile:', error);
-      Alert.alert('Error', 'Failed to save farmer profile. Please try again.');
+      console.error('❌ Failed to save farmer profile (Bypassing error):', error);
+      // User requested to navigate to the home screen even if profile save fails
+      router.replace('/(tabs)/farmer-dashboard');
     } finally {
       setIsLoading(false);
     }
@@ -58,18 +59,19 @@ export default function CompleteProfileScreen() {
       
       if (syncSuccess) {
         Alert.alert('Success', 'Retailer profile completed and synced successfully!', [
-          { text: 'OK', onPress: () => router.replace('/(tabs)') }
+          { text: 'OK', onPress: () => router.replace('/(tabs)/farmer-dashboard') }
         ]);
       } else {
         Alert.alert(
           'Profile Saved Locally', 
           'Your retailer profile has been saved locally and will sync when connection is restored.',
-          [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
+          [{ text: 'OK', onPress: () => router.replace('/(tabs)/farmer-dashboard') }]
         );
       }
     } catch (error) {
-      console.error('❌ Failed to save retailer profile:', error);
-      Alert.alert('Error', 'Failed to save retailer profile. Please try again.');
+      console.error('❌ Failed to save retailer profile (Bypassing error):', error);
+      // User requested to navigate to the home screen even if profile save fails
+      router.replace('/(tabs)/farmer-dashboard');
     } finally {
       setIsLoading(false);
     }

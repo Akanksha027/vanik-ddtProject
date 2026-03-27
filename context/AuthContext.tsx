@@ -1,12 +1,14 @@
-// context/AuthContext.tsx - Enhanced with Profile Storage
+// context/AuthContext.tsx - Enhanced with Clerk Authentication
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth as useClerkAuth, useUser } from '@clerk/clerk-expo';
 import profileStorageService, { UserProfile, FarmerProfile, RetailerProfile } from '../services/profileStorageService';
 import { backgroundSyncService } from '../services/backgroundSyncService';
 
 interface User {
   id: string;
-  phoneNumber: string;
+  phoneNumber?: string;
+  email?: string;
   name?: string;
   role: string;
   isNewUser: boolean;
@@ -36,18 +38,48 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSyncDue, setIsSyncDue] = useState(false);
+  
+  // Get Clerk auth state
+  const clerkAuth = useClerkAuth();
+  const { user: clerkUser, isLoaded: isUserLoaded } = useUser();
+  const isLoaded = clerkAuth.isLoaded && isUserLoaded;
+  const isSignedIn = clerkAuth.isSignedIn;
+  
+  // DEBUG LOG
+  console.log('🔄 AuthContext Render:', { isLoaded, isSignedIn, hasClerkUser: !!clerkUser, clerkUserId: clerkUser?.id, localUserId: user?.id });
 
   useEffect(() => {
-    loadStoredAuth();
-  }, []);
+    console.log('🔄 AuthContext useEffect triggered:', { isLoaded, isSignedIn, hasClerkUser: !!clerkUser });
+    if (isLoaded && !isSignedIn) {
+      // User is not signed in, clear local state
+      console.log('🧹 AuthContext: User not signed in, clearing state');
+      setUser(null);
+      setToken(null);
+      setIsLoading(false);
+    } else if (isLoaded && isSignedIn && clerkUser) {
+      // User is signed in with Clerk
+      console.log('✅ AuthContext: Clerk user loaded:', clerkUser.id);
+      
+      // Transform Clerk user to our User interface
+      const transformedUser: User = {
+        id: clerkUser.id,
+        email: clerkUser.emailAddresses?.[0]?.emailAddress,
+        name: `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim() || clerkUser.emailAddresses?.[0]?.emailAddress,
+        phoneNumber: clerkUser.phoneNumbers?.[0]?.phoneNumber,
+        role: '', // Will be determined after profile completion
+        isNewUser: true, // Assume new user until profile is completed
+      };
+      
+      setUser(transformedUser);
+      loadStoredAuth(transformedUser);
+    }
+  }, [isLoaded, isSignedIn, clerkUser]);
 
-  const loadStoredAuth = async () => {
+  const loadStoredAuth = async (currentUser: User) => {
     try {
       console.log('🔍 AuthContext: Loading stored authentication data...');
-      const storedUser = await AsyncStorage.getItem('user');
       const storedTokenData = await AsyncStorage.getItem('tokenData');
       
-      console.log('📱 AuthContext: Stored user exists:', !!storedUser);
       console.log('🎫 AuthContext: Stored token exists:', !!storedTokenData);
       
       // Load profile data
@@ -61,8 +93,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsSyncDue(syncDue);
       }
       
-      if (storedUser && storedTokenData) {
-        const parsedUser = JSON.parse(storedUser);
+      if (storedTokenData) {
         const parsedTokenData = JSON.parse(storedTokenData);
         
         // Check if token has expired
@@ -71,21 +102,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         
         if (now > expirationDate) {
           console.log('⏰ AuthContext: Token has expired, clearing storage');
-          await AsyncStorage.removeItem('user');
           await AsyncStorage.removeItem('tokenData');
           console.log('❌ AuthContext: Expired authentication cleared');
         } else {
-          console.log('👤 AuthContext: Parsed user data:', {
-            id: parsedUser.id,
-            phoneNumber: parsedUser.phoneNumber,
-            name: parsedUser.name,
-            isNewUser: parsedUser.isNewUser
-          });
           console.log('⏰ AuthContext: Token expires at:', expirationDate.toISOString());
-          setUser(parsedUser);
           setToken(parsedTokenData.token);
           
-          // Initialize background sync service if user is logged in
+          // Start background sync service
           await backgroundSyncService.initializeOnAppStart(parsedTokenData.token);
           
           console.log('✅ AuthContext: User and token restored from storage');
@@ -121,7 +144,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Start background sync service
       await backgroundSyncService.startBackgroundSync(authToken);
       
-      console.log('✅ User logged in and stored with 30-day expiration:', userData.phoneNumber);
+      console.log('✅ User logged in and stored with 30-day expiration:', userData.email || userData.phoneNumber);
     } catch (error) {
       console.error('Failed to store auth data:', error);
       throw error;
@@ -151,9 +174,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Profile management functions
+  // Profile management functions (same as before)
   const updateFarmerProfile = async (farmerData: Omit<FarmerProfile, 'lastUpdated' | 'syncStatus'>) => {
     try {
+      console.log('🚀 AuthContext.updateFarmerProfile called. Current local user:', user);
       if (!user?.id) throw new Error('No user ID available');
       
       await profileStorageService.updateFarmerProfile(user.id, farmerData);
